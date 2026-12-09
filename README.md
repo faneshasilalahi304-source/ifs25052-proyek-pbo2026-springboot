@@ -4,7 +4,7 @@
 
 ## Fitur Utama
 
-- **Pindai Foto AI & Fallback Terstruktur:** Klasifikasi foto melalui Anthropic Claude Vision Messages API (maksimal 8 MB, EXIF dihapus dan diperkecil ke sisi terpanjang ≤ 1280 px oleh `JavaImageProcessor`), dilengkapi wizard pilih manual 3 langkah serta fallback ke Kamus Sampah saat AI nonaktif atau kuota harian (default 20/hari) habis.
+- **Pindai Foto AI & Fallback Terstruktur:** Klasifikasi foto melalui endpoint OpenAI-compatible Chat Completions (`OPENAI_ENDPOINT`, default `deepseek-v4-flash`) atau Anthropic Messages API (maksimal 8 MB, EXIF dihapus dan diperkecil ke sisi terpanjang ≤ 1280 px oleh `JavaImageProcessor`), dilengkapi wizard pilih manual 3 langkah serta fallback ke Kamus Sampah saat AI nonaktif atau kuota harian (default 20/hari) habis.
 - **Kamus Sampah & Pencarian Fuzzy:** Seed awal 66 benda umum di seluruh sub-kategori dengan normalisasi kata dan peringkat skor (cocok persis, alias, awalan, mengandung, fuzzy Levenshtein ≤ 2).
 - **Panduan Pembuangan Terkurasi (`DisposalGuides`):** Langkah persiapan, pembuangan, peringatan wajib untuk semua sub-kategori B3, serta catatan bahwa warna wadah dapat mengikuti aturan pengelola sampah setempat.
 - **Riwayat, Umpan Balik, & Dashboard:** Riwayat pindai dengan filter kategori/tanggal/ketidakpastian yang tersimpan di URL, konfirmasi atau koreksi kategori, dan statistik pribadi.
@@ -26,7 +26,7 @@ Struktur layer Clean Architecture (`org.delcom.ifs25052proyekpbo2026springboot`)
 
 - `domain`: entity, enum, record model, `DisposalGuides`, exception terstruktur, port (`IWasteClassifier`, `IImageProcessor`, `IImageStore`, repository interface).
 - `usecase`: `AuthUseCase`, `ScanUseCase`, `DictionaryUseCase`, `UserUseCase`, `AdminStatsUseCase`.
-- `adapter`: `ai` (`ClaudeVisionWasteClassifier`, `DictionaryWasteClassifier`, `DisabledWasteClassifier`, `PromptBuilder`, `AiResponseParser`), `image`, `presenter` (`ScanPresenter`), `repository` (`Jdbc*`, `InMemory*`, `SchemaInitializer`, `DictionarySeed`), `security` (`TokenSigner`), `storage` (`FileStorage`).
+- `adapter`: `ai` (`OpenAiVisionWasteClassifier`, `ClaudeVisionWasteClassifier`, `DictionaryWasteClassifier`, `DisabledWasteClassifier`, `PromptBuilder`, `AiResponseParser`), `image`, `presenter` (`ScanPresenter`), `repository` (`Jdbc*`, `InMemory*`, `SchemaInitializer`, `DictionarySeed`), `security` (`TokenSigner`), `storage` (`FileStorage`).
 - `framework`: `auth` (`AuthSession`), `view` (Vaadin views & reusable components).
 
 ## Prasyarat
@@ -39,18 +39,15 @@ Struktur layer Clean Architecture (`org.delcom.ifs25052proyekpbo2026springboot`)
 
 1. Buat database PostgreSQL:
    ```sql
-   CREATE DATABASE pbo2026_pilahpintar;
+   CREATE DATABASE pbo2026_project;
    ```
 2. Salin `.env.example` ke `.env` (jangan pernah commit `.env`):
    - `APP_PORT`: port HTTP aplikasi (default `8080`).
-   - `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`: koneksi PostgreSQL.
+   - `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`: koneksi PostgreSQL (default database `pbo2026_project`).
    - `ROOT_USERNAME`, `ROOT_PASSWORD`: akun admin seed awal saat startup jika belum ada di tabel `users`.
    - `UPLOAD_DIR`: direktori penyimpanan gambar unggahan (default `uploads`).
-   - `APP_COOKIE_SECRET`: secret minimal 32 byte untuk penandatanganan HMAC-SHA256 `pilahpintar_auth` (wajib acak di produksi).
-   - `COOKIE_SECURE`: `true` di balik HTTPS produksi, `false` untuk lokal HTTP.
-   - `AI_PROVIDER`: `none` (default lokal tanpa panggilan eksternal) atau `claude` untuk mengaktifkan Anthropic Messages API.
-   - `ANTHROPIC_API_KEY`: API key Anthropic (diperlukan jika `AI_PROVIDER=claude`).
-   - `AI_MODEL`, `AI_TIMEOUT_SECONDS`, `AI_MAX_TOKENS`, `AI_DAILY_LIMIT`: konfigurasi model, timeout, batas token, dan kuota pindai harian per pengguna.
+   - `OPENAI_ENDPOINT`, `OPENAI_KEY`, `OPENAI_MODEL`: endpoint Chat Completions OpenAI-compatible (default `https://delcom.org/api/v1` dan `deepseek-v4-flash`). Saat `OPENAI_KEY` kosong, AI dinonaktifkan otomatis ke mode kamus/manual.
+   - Variabel opsional tambahan (tetap didukung dengan nilai default aman): `APP_COOKIE_SECRET`, `COOKIE_SECURE`, `AI_PROVIDER` (`openai`/`anthropic`/`none`), `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_SECONDS`, `AI_MAX_TOKENS`, `AI_DAILY_LIMIT`.
 
 ## Menjalankan & Membangun Aplikasi
 

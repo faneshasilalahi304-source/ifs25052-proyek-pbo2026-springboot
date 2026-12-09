@@ -57,5 +57,20 @@ class AiResponseParserTest {
         assertThrows(AiUnavailableException.class, () -> parser.parse("{\"content\": [{\"type\":\"text\",\"text\":\"{rusak\"}]}", ScanSource.AI_VISION));
         assertEquals("{\"a\":1}", AiResponseParser.stripMarkdownFences("```{\"a\":1}"));
         assertEquals("{\"a\":1}", AiResponseParser.stripMarkdownFences("```json\n{\"a\":1}"));
+
+        String openAiString = """
+                {"choices":[{"message":{"content":"{\\"isWaste\\":true,\\"imageQuality\\":\\"OK\\",\\"items\\":[{\\"label\\":\\"Kardus\\",\\"category\\":\\"ANORGANIK\\",\\"subCategory\\":\\"KERTAS\\",\\"confidence\\":0.9}]}"}}]}
+                """;
+        ClassificationResult openAiRes = parser.parse(openAiString, ScanSource.AI_VISION);
+        assertEquals(WasteCategory.ANORGANIK, openAiRes.items().get(0).category());
+        assertEquals(WasteSubCategory.KERTAS, openAiRes.items().get(0).subCategory());
+
+        String openAiArray = """
+                {"choices":[{"message":{"content":[{"type":"text","text":"{\\"isWaste\\":true,\\"imageQuality\\":\\"OK\\",\\"items\\":[{\\"label\\":\\"Daun\\",\\"category\\":\\"ORGANIK\\",\\"confidence\\":0.85}]}"}]}}]}
+                """;
+        ClassificationResult openAiArrayRes = parser.parse(openAiArray, ScanSource.AI_TEXT);
+        assertEquals(WasteCategory.ORGANIK, openAiArrayRes.items().get(0).category());
+
+        assertThrows(AiUnavailableException.class, () -> parser.parse("{\"choices\":[]}", ScanSource.AI_VISION));
     }
 }

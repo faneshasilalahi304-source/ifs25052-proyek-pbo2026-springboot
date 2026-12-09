@@ -2,6 +2,7 @@ package org.delcom.ifs25052proyekpbo2026springboot.config;
 
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.ai.ClaudeVisionWasteClassifier;
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.ai.DisabledWasteClassifier;
+import org.delcom.ifs25052proyekpbo2026springboot.adapter.ai.OpenAiVisionWasteClassifier;
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.security.TokenSigner;
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.storage.FileStorage;
 import org.delcom.ifs25052proyekpbo2026springboot.domain.port.IWasteClassifier;
@@ -35,15 +36,39 @@ class AppConfigTest {
         ObjectMapper mapper = config.aiObjectMapper();
 
         IWasteClassifier disabled = config.wasteClassifier(
-                config.aiHttpTransport(), mapper, "none", "", "claude-haiku-5-5", 25, 700);
+                config.aiHttpTransport(), mapper, "none",
+                "https://delcom.org/api/v1", "", "deepseek-v4-flash",
+                "", "claude-haiku-5-5", 25, 700);
         assertInstanceOf(DisabledWasteClassifier.class, disabled);
 
+        IWasteClassifier openAiMissingKey = config.wasteClassifier(
+                config.aiHttpTransport(), mapper, "openai",
+                "https://delcom.org/api/v1", "   ", "deepseek-v4-flash",
+                "", "claude-haiku-5-5", 25, 700);
+        assertInstanceOf(DisabledWasteClassifier.class, openAiMissingKey);
+
+        IWasteClassifier openAiMissingEndpoint = config.wasteClassifier(
+                config.aiHttpTransport(), mapper, "openai",
+                "  ", "sk-openai-test", "deepseek-v4-flash",
+                "", "claude-haiku-5-5", 25, 700);
+        assertInstanceOf(DisabledWasteClassifier.class, openAiMissingEndpoint);
+
+        IWasteClassifier openAiEnabled = config.wasteClassifier(
+                config.aiHttpTransport(), mapper, "openai",
+                "https://delcom.org/api/v1", "sk-openai-test", "deepseek-v4-flash",
+                "", "claude-haiku-5-5", 25, 700);
+        assertInstanceOf(OpenAiVisionWasteClassifier.class, openAiEnabled);
+
         IWasteClassifier missingKey = config.wasteClassifier(
-                config.aiHttpTransport(), mapper, "anthropic", "   ", "claude-haiku-5-5", 25, 700);
+                config.aiHttpTransport(), mapper, "anthropic",
+                "https://delcom.org/api/v1", "", "deepseek-v4-flash",
+                "   ", "claude-haiku-5-5", 25, 700);
         assertInstanceOf(DisabledWasteClassifier.class, missingKey);
 
         IWasteClassifier enabled = config.wasteClassifier(
-                config.aiHttpTransport(), mapper, "anthropic", "sk-ant-test", "claude-haiku-5-5", 25, 700);
+                config.aiHttpTransport(), mapper, "anthropic",
+                "https://delcom.org/api/v1", "", "deepseek-v4-flash",
+                "sk-ant-test", "claude-haiku-5-5", 25, 700);
         assertInstanceOf(ClaudeVisionWasteClassifier.class, enabled);
 
         TokenSigner fixedSigner = config.tokenSigner("0123456789abcdef0123456789abcdef");

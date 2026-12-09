@@ -46,7 +46,10 @@ app:
   cookie-secret: ${APP_COOKIE_SECRET:}
   cookie-secure: ${COOKIE_SECURE:false}
   ai:
-    provider: ${AI_PROVIDER:none}
+    provider: ${AI_PROVIDER:openai}
+    openai-endpoint: ${OPENAI_ENDPOINT:https://delcom.org/api/v1}
+    openai-key: ${OPENAI_KEY:}
+    openai-model: ${OPENAI_MODEL:deepseek-v4-flash}
     api-key: ${ANTHROPIC_API_KEY:}
     model: ${AI_MODEL:claude-haiku-5-5}
     timeout-seconds: ${AI_TIMEOUT_SECONDS:25}

@@ -16,6 +16,9 @@ app:
   cookie-secure: false
   ai:
     provider: none
+    openai-endpoint: https://delcom.org/api/v1
+    openai-key:
+    openai-model: deepseek-v4-flash
     api-key:
     model: claude-haiku-5-5
     timeout-seconds: 25

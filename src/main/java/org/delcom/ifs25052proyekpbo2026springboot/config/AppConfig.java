@@ -4,6 +4,7 @@ import org.delcom.ifs25052proyekpbo2026springboot.adapter.ai.AiHttpTransport;
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.ai.ClaudeVisionWasteClassifier;
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.ai.DisabledWasteClassifier;
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.ai.JdkAiHttpTransport;
+import org.delcom.ifs25052proyekpbo2026springboot.adapter.ai.OpenAiVisionWasteClassifier;
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.image.JavaImageProcessor;
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.presenter.ScanPresenter;
 import org.delcom.ifs25052proyekpbo2026springboot.adapter.repository.DictionarySeed;
@@ -108,16 +109,26 @@ public class AppConfig {
     public IWasteClassifier wasteClassifier(
             AiHttpTransport transport,
             ObjectMapper aiObjectMapper,
-            @Value("${app.ai.provider:none}") String provider,
-            @Value("${app.ai.api-key:}") String apiKey,
-            @Value("${app.ai.model:claude-haiku-5-5}") String model,
+            @Value("${app.ai.provider:openai}") String provider,
+            @Value("${app.ai.openai-endpoint:https://delcom.org/api/v1}") String openaiEndpoint,
+            @Value("${app.ai.openai-key:}") String openaiKey,
+            @Value("${app.ai.openai-model:deepseek-v4-flash}") String openaiModel,
+            @Value("${app.ai.api-key:}") String anthropicApiKey,
+            @Value("${app.ai.model:claude-haiku-5-5}") String anthropicModel,
             @Value("${app.ai.timeout-seconds:25}") long timeoutSeconds,
             @Value("${app.ai.max-tokens:700}") int maxTokens
     ) {
-        if ("anthropic".equalsIgnoreCase(provider)) {
-            if (!apiKey.isBlank()) {
+        if ("openai".equalsIgnoreCase(provider)) {
+            if (!openaiKey.isBlank() && !openaiEndpoint.isBlank()) {
+                return new OpenAiVisionWasteClassifier(
+                        transport, aiObjectMapper, openaiEndpoint.trim(), openaiKey.trim(),
+                        openaiModel.trim(), Duration.ofSeconds(timeoutSeconds), maxTokens);
+            }
+            log.warn("OPENAI_KEY atau OPENAI_ENDPOINT kosong; AI dinonaktifkan.");
+        } else if ("anthropic".equalsIgnoreCase(provider)) {
+            if (!anthropicApiKey.isBlank()) {
                 return new ClaudeVisionWasteClassifier(
-                        transport, aiObjectMapper, apiKey.trim(), model,
+                        transport, aiObjectMapper, anthropicApiKey.trim(), anthropicModel,
                         Duration.ofSeconds(timeoutSeconds), maxTokens);
             }
             log.warn("AI_PROVIDER=anthropic tetapi ANTHROPIC_API_KEY kosong; AI dinonaktifkan.");

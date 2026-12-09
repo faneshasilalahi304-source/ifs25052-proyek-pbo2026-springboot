@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Mengurai respons JSON Anthropic Messages API menjadi {@link ClassificationResult}.
+ * Mengurai respons JSON OpenAI Chat Completions maupun Anthropic Messages API menjadi {@link ClassificationResult}.
  */
 public class AiResponseParser {
 
@@ -32,7 +32,7 @@ public class AiResponseParser {
         }
         try {
             JsonNode envelope = objectMapper.readTree(responseBody);
-            String combinedText = extractTextBlocks(envelope.path("content"));
+            String combinedText = extractResponseText(envelope);
             String stripped = stripMarkdownFences(combinedText);
             if (stripped.isBlank()) {
                 throw new AiUnavailableException("AI tidak mengembalikan teks klasifikasi.");
@@ -48,6 +48,18 @@ public class AiResponseParser {
         } catch (JacksonException e) {
             throw new AiUnavailableException("Respons AI tidak dapat diurai.");
         }
+    }
+
+    private static String extractResponseText(JsonNode envelope) {
+        JsonNode choices = envelope.path("choices");
+        if (choices.isArray() && !choices.isEmpty()) {
+            JsonNode msgContent = choices.get(0).path("message").path("content");
+            if (msgContent.isString()) {
+                return msgContent.asString("");
+            }
+            return extractTextBlocks(msgContent);
+        }
+        return extractTextBlocks(envelope.path("content"));
     }
 
     private static String extractTextBlocks(JsonNode contentNode) {
