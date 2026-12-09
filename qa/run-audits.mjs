@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
-import lighthouse, { desktopConfig, defaultConfig, startFlow } from 'lighthouse';
+import lighthouse, { desktopConfig, defaultConfig } from 'lighthouse';
 
 const PUBLIC_ROUTES = ['/login', '/register', '/guide'];
 const PROTECTED_ROUTES = ['/', '/scan', '/history', '/dictionary', '/profile', '/admin', '/admin/dictionary', '/users'];
@@ -137,54 +137,41 @@ async function runAxeAndConsoleCheck(context, route, isProtected) {
     }
 }
 
-async function runLighthousePublic(route, preset) {
+async function getAuthCookieHeader(browser) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    try {
+        await login(page);
+        const cookies = await context.cookies(baseUrl);
+        return cookies.map(c => `${c.name}=${c.value}`).join('; ');
+    } finally {
+        await context.close();
+    }
+}
+
+async function runLighthouseRoute(route, preset, cookieHeader) {
     const config = preset === 'desktop' ? desktopConfig : defaultConfig;
     const samples = [];
     for (let i = 0; i < runs; i++) {
-        const res = await lighthouse(`${baseUrl}${route}`, {
+        const flags = {
             port: debugPort,
             logLevel: 'error',
             onlyCategories: ['performance', 'accessibility', 'best-practices', 'seo'],
             output: i === runs - 1 ? ['json', 'html'] : 'json'
-        }, config);
+        };
+        if (cookieHeader) {
+            flags.extraHeaders = { Cookie: cookieHeader };
+            flags.disableStorageReset = true;
+        }
+        const res = await lighthouse(`${baseUrl}${route}`, flags, config);
+        if (cookieHeader && res.lhr.finalDisplayedUrl && res.lhr.finalDisplayedUrl.endsWith('/login')) {
+            throw new Error(`Authenticated Lighthouse for ${route} redirected to /login`);
+        }
         samples.push(extractMetrics(res.lhr));
         if (i === runs - 1 && Array.isArray(res.report)) {
             fs.writeFileSync(path.join(reportsDir, `${slug(route)}-${preset}.json`), res.report[0]);
             fs.writeFileSync(path.join(reportsDir, `${slug(route)}-${preset}.html`), res.report[1]);
         }
-    }
-    return summarizeSamples(samples);
-}
-
-async function runLighthouseProtected(browser, route, preset) {
-    const config = preset === 'desktop' ? desktopConfig : defaultConfig;
-    const samples = [];
-    let lastHtml = null;
-    let lastJson = null;
-
-    for (let i = 0; i < runs; i++) {
-        const context = await browser.newContext({ viewport: preset === 'desktop' ? { width: 1350, height: 940 } : { width: 412, height: 823 } });
-        const page = await context.newPage();
-        try {
-            await login(page);
-            const flow = await startFlow(page, { config });
-            await flow.navigate(`${baseUrl}${route}`);
-            const flowResult = await flow.createFlowResult();
-            const lhr = flowResult.steps[0].lhr;
-            samples.push(extractMetrics(lhr));
-            if (i === runs - 1) {
-                lastJson = JSON.stringify(lhr, null, 2);
-                lastHtml = await flow.generateReport();
-            }
-        } finally {
-            await context.close();
-        }
-    }
-    if (lastJson) {
-        fs.writeFileSync(path.join(reportsDir, `${slug(route)}-${preset}.json`), lastJson);
-    }
-    if (lastHtml) {
-        fs.writeFileSync(path.join(reportsDir, `${slug(route)}-${preset}.html`), lastHtml);
     }
     return summarizeSamples(samples);
 }
@@ -219,18 +206,20 @@ async function main() {
     let failed = false;
 
     try {
+        let authCookieHeader = null;
+        if (requestedRoutes.some(r => !PUBLIC_ROUTES.includes(r))) {
+            authCookieHeader = await getAuthCookieHeader(browser);
+        }
+
         for (const route of requestedRoutes) {
             const isProtected = !PUBLIC_ROUTES.includes(route);
             const axeContext = await browser.newContext();
             const a11y = await runAxeAndConsoleCheck(axeContext, route, isProtected);
             await axeContext.close();
 
-            const desktop = isProtected
-                ? await runLighthouseProtected(browser, route, 'desktop')
-                : await runLighthousePublic(route, 'desktop');
-            const mobile = isProtected
-                ? await runLighthouseProtected(browser, route, 'mobile')
-                : await runLighthousePublic(route, 'mobile');
+            const cookieHeader = isProtected ? authCookieHeader : null;
+            const desktop = await runLighthouseRoute(route, 'desktop', cookieHeader);
+            const mobile = await runLighthouseRoute(route, 'mobile', cookieHeader);
 
             const entry = { route, isProtected, desktop, mobile, axeViolations: a11y.violations, consoleErrors: a11y.consoleErrors };
             summary.routes.push(entry);

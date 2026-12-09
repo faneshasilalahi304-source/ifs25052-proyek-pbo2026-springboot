@@ -112,8 +112,11 @@ public class RegisterView extends Div implements BeforeEnterObserver {
         RouterLink loginLink = new RouterLink("Sudah punya akun? Masuk", LoginView.class);
         loginLink.addClassName("pp-link");
 
+        RouterLink guideLink = new RouterLink("Lihat Panduan Pilah tanpa masuk", GuideView.class);
+        guideLink.addClassName("pp-link");
+
         card.add(brand, title, subtitle, errorBox, fullNameField, usernameField, passwordField,
-                strengthWrap, registerButton, loginLink);
+                strengthWrap, registerButton, loginLink, guideLink);
         add(card);
     }
 

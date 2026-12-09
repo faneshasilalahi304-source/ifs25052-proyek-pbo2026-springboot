@@ -106,10 +106,14 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
 
         drawerMenu.add(createNavLink("Beranda", VaadinIcon.HOME, DashboardView.class, "pp-nav-link", ""));
         drawerMenu.add(createNavLink("Pindai", VaadinIcon.CAMERA, ScanView.class, "pp-nav-link", "scan"));
+        drawerMenu.add(createNavLink("Riwayat", VaadinIcon.CLOCK, HistoryView.class, "pp-nav-link", "history"));
+        drawerMenu.add(createNavLink("Kamus Sampah", VaadinIcon.BOOK, DictionaryView.class, "pp-nav-link", "dictionary"));
+        drawerMenu.add(createNavLink("Panduan Pilah", VaadinIcon.OPEN_BOOK, GuideView.class, "pp-nav-link", "guide"));
         drawerMenu.add(createNavLink("Profil", VaadinIcon.USER, ProfileView.class, "pp-nav-link", "profile"));
 
         bottomNav.add(createBottomLink("Beranda", VaadinIcon.HOME, DashboardView.class, false, ""));
         bottomNav.add(createBottomLink("Pindai", VaadinIcon.CAMERA, ScanView.class, true, "scan"));
+        bottomNav.add(createBottomLink("Riwayat", VaadinIcon.CLOCK, HistoryView.class, false, "history"));
         bottomNav.add(createBottomLink("Profil", VaadinIcon.USER, ProfileView.class, false, "profile"));
 
         headerRight.add(buildAvatarMenu(user));
