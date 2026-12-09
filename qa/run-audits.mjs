@@ -190,6 +190,29 @@ function summarizeSamples(samples) {
 }
 
 async function main() {
+    const dialogsOnly = Boolean(args['dialogs-only']);
+    if (dialogsOnly) {
+        const summaryPath = path.join(reportsDir, 'summary.json');
+        const summary = fs.existsSync(summaryPath)
+            ? JSON.parse(fs.readFileSync(summaryPath, 'utf8'))
+            : { generatedAt: new Date().toISOString(), baseUrl, runs, routes: [] };
+        const dialogResults = await runOpenDialogsAxe(baseUrl);
+        summary.dialogs = dialogResults;
+        let failed = false;
+        for (const d of dialogResults) {
+            console.log(`| dialog:${d.name} | axe | - | - | - | - | - | - | - | ${d.violations.length} | - |`);
+            if (d.violations.length > 0) {
+                console.log(`  Axe violations on dialog ${d.name}:`, JSON.stringify(d.violations));
+                failed = true;
+            }
+        }
+        fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
+        if (failed) {
+            process.exitCode = 1;
+        }
+        return;
+    }
+
     const browser = await chromium.launch({
         channel: 'chrome',
         headless: true,
@@ -250,6 +273,19 @@ async function main() {
         }
     }
 
+    if (args.dialogs) {
+        const dialogResults = await runOpenDialogsAxe(baseUrl);
+        summary.dialogs = dialogResults;
+        for (const d of dialogResults) {
+            console.log(`| dialog:${d.name} | axe | - | - | - | - | - | - | - | ${d.violations.length} | - |`);
+            if (d.violations.length > 0) {
+                console.log(`  Axe violations on dialog ${d.name}:`, JSON.stringify(d.violations));
+                failed = true;
+            }
+        }
+        fs.writeFileSync(path.join(reportsDir, 'summary.json'), JSON.stringify(summary, null, 2));
+    }
+
     if (failed) {
         process.exitCode = 1;
     }
@@ -259,3 +295,80 @@ main().catch(err => {
     console.error(err);
     process.exit(1);
 });
+
+async function runOpenDialogsAxe(baseUrlArg) {
+    const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const results = [];
+    try {
+        await page.goto(`${baseUrlArg}/login`, { waitUntil: 'networkidle' });
+        await page.waitForSelector('#login-username', { timeout: 15000 });
+        await page.fill('#login-username', username);
+        await page.fill('#login-password', password);
+        await page.click('#login-submit');
+        await page.waitForFunction(() => !window.location.pathname.endsWith('/login'), { timeout: 15000 });
+        await waitForVaadinReady(page);
+
+        // Pastikan ada minimal 1 riwayat scan agar dialog detail & hapus bisa dibuka
+        await page.goto(`${baseUrlArg}/scan`, { waitUntil: 'networkidle' });
+        await waitForVaadinReady(page);
+        await page.click('[role="tab"]:has-text("Ketik nama benda")');
+        await page.fill('#scan-text', 'botol plastik');
+        await page.click('#scan-text-submit');
+        await page.waitForSelector('#scan-result', { timeout: 10000 });
+
+        async function openAndCheckDialog(name, triggerFn, closeText) {
+            await triggerFn();
+            await page.waitForSelector('vaadin-dialog-overlay', { timeout: 5000 });
+            results.push({ name, violations: (await new AxeBuilder({ page }).analyze()).violations });
+            const closeBtn = page.locator(`vaadin-dialog[opened] vaadin-button:has-text("${closeText}")`).last();
+            await closeBtn.waitFor({ state: 'visible', timeout: 5000 });
+            await closeBtn.click();
+            await page.waitForFunction(() => document.querySelectorAll('vaadin-dialog[opened]').length === 0, { timeout: 5000 });
+        }
+
+        // 1. Scan privacy dialog
+        await page.click('[role="tab"]:has-text("Foto")');
+        await openAndCheckDialog(
+            'scan-privacy',
+            () => page.click('vaadin-button:has-text("Lihat data yang dikirim ke AI")'),
+            'Mengerti'
+        );
+
+        // 2. History detail & delete dialog
+        await page.goto(`${baseUrlArg}/history`, { waitUntil: 'networkidle' });
+        await waitForVaadinReady(page);
+        await openAndCheckDialog(
+            'history-detail',
+            () => page.click('.pp-history-open-btn'),
+            'Tutup'
+        );
+        await openAndCheckDialog(
+            'history-delete',
+            () => page.click('.pp-history-card-footer vaadin-button:has-text("Hapus")'),
+            'Batal'
+        );
+
+        // 3. Dictionary detail dialog
+        await page.goto(`${baseUrlArg}/dictionary`, { waitUntil: 'networkidle' });
+        await waitForVaadinReady(page);
+        await openAndCheckDialog(
+            'dictionary-detail',
+            () => page.click('vaadin-button:has-text("Lihat panduan")'),
+            'Tutup'
+        );
+
+        // 4. DictionaryAdmin add form dialog
+        await page.goto(`${baseUrlArg}/admin/dictionary`, { waitUntil: 'networkidle' });
+        await waitForVaadinReady(page);
+        await openAndCheckDialog(
+            'admin-dictionary-form',
+            () => page.click('vaadin-button:has-text("Tambah Entri")'),
+            'Batal'
+        );
+    } finally {
+        await browser.close();
+    }
+    return results;
+}

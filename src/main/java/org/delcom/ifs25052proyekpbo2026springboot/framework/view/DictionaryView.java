@@ -158,6 +158,12 @@ public class DictionaryView extends Div {
 
         DisposalGuide guide = DisposalGuides.forItem(entry.getCategory(), entry.getSubCategory());
 
+        Div body = new Div();
+        body.addClassName("pp-dialog-scroll");
+        body.getElement().setAttribute("tabindex", "0");
+        body.getElement().setAttribute("role", "region");
+        body.getElement().setAttribute("aria-label", "Panduan pembuangan " + entry.getName());
+
         Div badges = new Div();
         badges.addClassName("pp-row-wrap");
         badges.add(new CategoryBadge(entry.getCategory()));
@@ -166,17 +172,17 @@ public class DictionaryView extends Div {
             sub.addClassName("pp-pill");
             badges.add(sub);
         }
-        dialog.add(badges);
+        body.add(badges);
 
         if (!entry.getAliases().isEmpty()) {
             Paragraph aliases = new Paragraph("Nama lain: " + String.join(", ", entry.getAliases()));
             aliases.addClassName("pp-small");
-            dialog.add(aliases);
+            body.add(aliases);
         }
         if (entry.getTip() != null && !entry.getTip().isBlank()) {
             Paragraph tip = new Paragraph("Tips: " + entry.getTip());
             tip.addClassName("pp-muted");
-            dialog.add(tip);
+            body.add(tip);
         }
 
         if (!guide.warnings().isEmpty()) {
@@ -186,18 +192,19 @@ public class DictionaryView extends Div {
             UnorderedList warnList = new UnorderedList();
             guide.warnings().forEach(w -> warnList.add(new ListItem(w)));
             warn.add(warnList);
-            dialog.add(warn);
+            body.add(warn);
         }
 
-        dialog.add(new Paragraph("Tempat sampah: " + guide.binColorName()));
-        dialog.add(buildList("Persiapan", guide.preparationSteps()));
-        dialog.add(buildList("Cara membuang", guide.disposalSteps()));
+        body.add(new Paragraph("Tempat sampah: " + guide.binColorName()));
+        body.add(buildList("Persiapan", guide.preparationSteps()));
+        body.add(buildList("Cara membuang", guide.disposalSteps()));
 
         Paragraph dropOff = new Paragraph("Titik pembuangan: " + guide.dropOffHint());
         dropOff.addClassName("pp-small");
         Paragraph local = new Paragraph(DisposalGuides.localRuleNote());
         local.addClassName("pp-small");
-        dialog.add(dropOff, local);
+        body.add(dropOff, local);
+        dialog.add(body);
 
         Button close = new Button("Tutup", e -> dialog.close());
         close.addClassName("pp-touch-btn");

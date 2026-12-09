@@ -39,11 +39,15 @@ import java.util.Optional;
 @PageTitle("Kelola Kamus - PilahPintar")
 public class DictionaryAdminView extends Div implements BeforeEnterObserver {
 
+    private static final int PAGE_SIZE = 20;
+
     private final IUserRepository userRepository;
     private final DictionaryUseCase dictionaryUseCase;
     private final TextField searchField = new TextField("Cari entri kamus");
     private final Grid<DictionaryEntry> grid = new Grid<>(DictionaryEntry.class, false);
+    private final Button loadMoreBtn = new Button("Muat lebih banyak");
     private User currentAdmin;
+    private int visibleLimit = PAGE_SIZE;
 
     public DictionaryAdminView(IUserRepository userRepository, DictionaryUseCase dictionaryUseCase) {
         this.userRepository = userRepository;
@@ -76,7 +80,10 @@ public class DictionaryAdminView extends Div implements BeforeEnterObserver {
         searchField.setPlaceholder("Cari nama benda...");
         searchField.setValueChangeMode(ValueChangeMode.LAZY);
         searchField.setValueChangeTimeout(300);
-        searchField.addValueChangeListener(e -> refreshGrid());
+        searchField.addValueChangeListener(e -> {
+            visibleLimit = PAGE_SIZE;
+            refreshGrid();
+        });
 
         grid.removeAllColumns();
         grid.setAllRowsVisible(true);
@@ -116,14 +123,21 @@ public class DictionaryAdminView extends Div implements BeforeEnterObserver {
             return row;
         }).setHeader("Aksi").setAutoWidth(true);
 
-        card.add(searchField, grid);
+        loadMoreBtn.addClassName("pp-touch-btn");
+        loadMoreBtn.addClickListener(e -> {
+            visibleLimit += PAGE_SIZE;
+            refreshGrid();
+        });
+        card.add(searchField, grid, loadMoreBtn);
         add(card);
         refreshGrid();
     }
 
     private void refreshGrid() {
         List<DictionaryEntry> items = dictionaryUseCase.search(searchField.getValue(), null, 0);
-        grid.setItems(items);
+        int count = Math.min(visibleLimit, items.size());
+        grid.setItems(items.subList(0, count));
+        loadMoreBtn.setVisible(count < items.size());
     }
 
     private void openFormDialog(DictionaryEntry existing) {

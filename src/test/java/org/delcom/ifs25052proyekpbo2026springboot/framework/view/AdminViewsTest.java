@@ -140,12 +140,16 @@ class AdminViewsTest {
         UI.getCurrent().add(dictAdmin);
         dictAdmin.beforeEnter(mock(BeforeEnterEvent.class));
         Grid<DictionaryEntry> dictGrid = _get(Grid.class);
-        int initialCount = dictGrid.getListDataView().getItemCount();
+        assertEquals(20, dictGrid.getListDataView().getItemCount());
+        int totalBefore = dictUseCase.search("", null, 500).size();
 
         _click(_get(Button.class, s -> s.withText("Tambah Entri")));
         Dialog addDialog = _get(Dialog.class);
         _setValue(_get(addDialog, TextField.class, s -> s.withLabel("Nama Benda")), "Tutup Botol HDPE");
         _click(_get(addDialog, Button.class, s -> s.withText("Simpan")));
-        assertEquals(initialCount + 1, dictGrid.getListDataView().getItemCount());
+        assertEquals(totalBefore + 1, dictUseCase.search("", null, 500).size());
+
+        _setValue(_get(TextField.class, s -> s.withLabel("Cari entri kamus")), "Tutup Botol HDPE");
+        assertTrue(dictGrid.getListDataView().getItems().anyMatch(entry -> "Tutup Botol HDPE".equals(entry.getName())));
     }
 }
