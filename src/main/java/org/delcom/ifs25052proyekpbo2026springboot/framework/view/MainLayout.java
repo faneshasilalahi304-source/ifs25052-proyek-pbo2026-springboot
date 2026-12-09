@@ -111,6 +111,15 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         drawerMenu.add(createNavLink("Panduan Pilah", VaadinIcon.OPEN_BOOK, GuideView.class, "pp-nav-link", "guide"));
         drawerMenu.add(createNavLink("Profil", VaadinIcon.USER, ProfileView.class, "pp-nav-link", "profile"));
 
+        if (user.isAdmin()) {
+            Span adminSection = new Span("Admin");
+            adminSection.addClassName("pp-drawer-section");
+            drawerMenu.add(adminSection);
+            drawerMenu.add(createNavLink("Dashboard Admin", VaadinIcon.DASHBOARD, AdminDashboardView.class, "pp-nav-link", "admin"));
+            drawerMenu.add(createNavLink("Kelola Kamus", VaadinIcon.EDIT, DictionaryAdminView.class, "pp-nav-link", "admin/dictionary"));
+            drawerMenu.add(createNavLink("Daftar Pengguna", VaadinIcon.USERS, UsersView.class, "pp-nav-link", "users"));
+        }
+
         bottomNav.add(createBottomLink("Beranda", VaadinIcon.HOME, DashboardView.class, false, ""));
         bottomNav.add(createBottomLink("Pindai", VaadinIcon.CAMERA, ScanView.class, true, "scan"));
         bottomNav.add(createBottomLink("Riwayat", VaadinIcon.CLOCK, HistoryView.class, false, "history"));
@@ -199,7 +208,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
                 if (prefix.isEmpty() && cleaned.isEmpty()) {
                     return true;
                 }
-                if (!prefix.isEmpty() && (cleaned.equals(prefix) || cleaned.startsWith(prefix + "/"))) {
+                if (!prefix.isEmpty() && cleaned.equals(prefix)) {
                     return true;
                 }
             }

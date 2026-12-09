@@ -435,7 +435,7 @@ public class ScanView extends Div {
                     ? presenter.imageQualityHint(outcome.imageQuality())
                     : presenter.imageQualityHint(org.delcom.ifs25052proyekpbo2026springboot.domain.entity.ImageQuality.NO_OBJECT);
             Div warn = new Div();
-            warn.addClassName("pp-banner pp-banner--warn");
+            warn.addClassNames("pp-banner", "pp-banner--warn");
             warn.add(new Paragraph(tip));
 
             Button retryBtn = new Button("Coba foto lain", e -> resetToIdle());
@@ -462,7 +462,7 @@ public class ScanView extends Div {
 
         if (scan.needsReview()) {
             Div unsure = new Div();
-            unsure.addClassName("pp-banner pp-banner--warn");
+            unsure.addClassNames("pp-banner", "pp-banner--warn");
             Paragraph msg = new Paragraph("AI kurang yakin. Cek lagi atau pilih kategorinya sendiri.");
             msg.addClassName("pp-small");
             Button pickOwn = new Button("Pilih kategori sendiri", e -> showManualWizard(items.get(0).getLabel()));
