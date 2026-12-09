@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /guide
+Disallow: /uploads/
+Disallow: /admin
+Disallow: /users
